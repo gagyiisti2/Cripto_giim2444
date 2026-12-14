@@ -94,3 +94,67 @@ A fogadó naplójában a módosított összeg, de az eredeti token jelenik meg:
 ```
 UTALAS osszeg=000900100 token=3f9a1c0b7d2e4a65
 ```
+
+## Demó: a támadások futtatása (PowerShell)
+
+A példák a kitelepített példányokra mutatnak (lásd `DEPLOY.md`). A `$t` a
+`CONTROL_TOKEN` (Render → Env Groups → `lab3-secrets`). A `/control/*` és a
+`/log` hívások `X-Control-Token` fejlécet igényelnek.
+
+**A sorrendről:** a támadás felülírja a két kliens regisztrációját a proxyra.
+Két teszt között (és a végén) indítsd újra a `lab3-client-1`-et és a
+`lab3-client-2`-t (Render → **Manual Deploy / Restart**), hogy a **valódi**
+adataikkal regisztráljanak vissza — különben a következő teszt a proxy adatait
+kapná el a valódiak helyett.
+
+### 0. Normál beszélgetés (támadás nélkül, összehasonlításhoz)
+
+```powershell
+$t = "<CONTROL_TOKEN>"
+$body = @{ peer="giim2444-2"; transfer=@{ amount="000000100"; token="3f9a1c0b7d2e4a65"; note="normal" } } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "https://lab3-client-1.onrender.com/control/start" -Headers @{ "X-Control-Token"=$t } -ContentType "application/json" -Body $body
+Start-Sleep 15
+Invoke-RestMethod -Uri "https://lab3-client-2.onrender.com/log" -Headers @{ "X-Control-Token"=$t }
+```
+
+Várt: a fogadó (`lab3-client-2`) naplójában `UTALAS osszeg=000000100 token=…`
+(az eredeti összeg).
+
+### 1. Passzív MITM (`passive`)
+
+```powershell
+$t = "<CONTROL_TOKEN>"
+# a proxy átveszi A és B nevét a KeyServeren (saját URL + saját kulcs)
+$atk = @{ keyserver="https://lab3-keyserver.onrender.com"; victims=@("giim2444-1","giim2444-2"); mode="passive" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "https://lab3-attacker.onrender.com/control/attack" -Headers @{ "X-Control-Token"=$t } -ContentType "application/json" -Body $atk
+# beszélgetés – most a proxyn megy át
+$body = @{ peer="giim2444-2"; transfer=@{ amount="000000100"; token="3f9a1c0b7d2e4a65"; note="mitm" } } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "https://lab3-client-1.onrender.com/control/start" -Headers @{ "X-Control-Token"=$t } -ContentType "application/json" -Body $body
+Start-Sleep 15
+# a proxy naplója
+Invoke-RestMethod -Uri "https://lab3-attacker.onrender.com/log" -Headers @{ "X-Control-Token"=$t }
+```
+
+Várt: a proxy naplójában `key_A=…`, `key_B=…`, `shared key K=…`, a
+`UTALAS osszeg=000000100 token=…`, és mindkét irány nyílt szövege — miközben a
+két kliens gyanútlanul, hibátlanul végigbeszél.
+
+### 2. Aktív bitflip (`bitflip`)
+
+```powershell
+$t = "<CONTROL_TOKEN>"
+# FONTOS: előbb indítsd újra a klienseket, ha előtte passzív teszt futott
+$atk = @{ keyserver="https://lab3-keyserver.onrender.com"; victims=@("giim2444-1","giim2444-2"); mode="bitflip"; original_amount="000000100"; target_amount="000900100" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "https://lab3-attacker.onrender.com/control/attack" -Headers @{ "X-Control-Token"=$t } -ContentType "application/json" -Body $atk
+# beszélgetés az EREDETI összeggel
+$body = @{ peer="giim2444-2"; transfer=@{ amount="000000100"; token="3f9a1c0b7d2e4a65"; note="bitflip" } } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "https://lab3-client-1.onrender.com/control/start" -Headers @{ "X-Control-Token"=$t } -ContentType "application/json" -Body $body
+Start-Sleep 15
+# a FOGADÓ naplója
+Invoke-RestMethod -Uri "https://lab3-client-2.onrender.com/log" -Headers @{ "X-Control-Token"=$t }
+```
+
+Várt: a fogadó naplójában `UTALAS osszeg=000900100 token=3f9a1c0b7d2e4a65`
+(a **módosított** összeg, az **eredeti** token), és a beszélgetés utána is
+hiba nélkül folytatódik. A proxy naplójában **nincs** `shared key` — nem
+ismeri `K`-t.

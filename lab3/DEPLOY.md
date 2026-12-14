@@ -65,9 +65,9 @@ python -m attacker.app      # támadó proxy
 
 | Szereplő | URL |
 |---|---|
-| KeyServer | _(kitöltendő)_ |
-| Kliens 1 (giim2444-1) | _(kitöltendő)_ |
-| Kliens 2 (giim2444-2) | _(kitöltendő)_ |
-| Támadó proxy | _(kitöltendő)_ |
+| KeyServer | https://lab3-keyserver.onrender.com |
+| Kliens 1 (giim2444-1) | https://lab3-client-1.onrender.com |
+| Kliens 2 (giim2444-2) | https://lab3-client-2.onrender.com |
+| Támadó proxy | https://lab3-attacker.onrender.com |
 
 `CONTROL_TOKEN`: a Canvasban leadva (nem a repóban).
