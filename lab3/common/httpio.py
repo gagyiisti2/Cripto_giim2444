@@ -23,3 +23,10 @@ def lookup(keyserver: str, client_id: str) -> dict | None:
 
 def post_inbox(url: str, envelope: dict) -> None:
     requests.post(f"{url.rstrip('/')}/inbox", json=envelope, timeout=_TIMEOUT)
+
+
+def normalize_base(url: str) -> str:
+    """https:// ele, ha nincs sema (Render fromService host), es zaro / levagasa."""
+    if url and "://" not in url:
+        url = "https://" + url
+    return url.rstrip("/") if url else url

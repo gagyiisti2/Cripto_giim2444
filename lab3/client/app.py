@@ -26,8 +26,9 @@ def create_app() -> Flask:
     app = Flask(__name__)
     state = {
         "client_id": os.environ.get("CLIENT_ID", "giim2444-1"),
-        "public_url": os.environ.get("PUBLIC_URL", "http://localhost:8001"),
-        "keyserver": os.environ.get("KEYSERVER_URL", "http://localhost:8000"),
+        "public_url": httpio.normalize_base(
+            os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL", "http://localhost:8001")),
+        "keyserver": httpio.normalize_base(os.environ.get("KEYSERVER_URL", "http://localhost:8000")),
         "token": os.environ.get("CONTROL_TOKEN", ""),
         "algorithms": default_list(),
     }
@@ -49,7 +50,10 @@ def create_app() -> Flask:
         log.event(None, f"registered at {state['keyserver']}")
 
     build_core()
-    register_self()
+    try:
+        register_self()
+    except Exception as e:   # a KeyServer meg nem all? nem fatalis, kesobb ujraregisztralhato
+        log.event(None, f"initial registration failed: {e}")
 
     def require_token(fn):
         @wraps(fn)
@@ -86,7 +90,7 @@ def create_app() -> Flask:
     def control_configure():
         body = request.get_json(silent=True) or {}
         if "keyserver" in body:
-            state["keyserver"] = body["keyserver"]
+            state["keyserver"] = httpio.normalize_base(body["keyserver"])
         if "algorithms" in body:
             state["algorithms"] = body["algorithms"]
         build_core()        # uj kulcspar

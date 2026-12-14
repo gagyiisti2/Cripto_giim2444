@@ -47,3 +47,11 @@ def test_httpio_register_and_inbox(monkeypatch):
     assert calls[0][0] == "http://ks/register"
     assert calls[0][1]["pubkey"] == {"n": "..", "e": "AQAB"}
     assert calls[1][0] == "http://b/inbox" and calls[1][1]["type"] == "bye"
+
+
+def test_normalize_base():
+    from common.httpio import normalize_base
+    assert normalize_base("ks.onrender.com") == "https://ks.onrender.com"
+    assert normalize_base("https://ks.onrender.com/") == "https://ks.onrender.com"
+    assert normalize_base("http://127.0.0.1:8000") == "http://127.0.0.1:8000"
+    assert normalize_base("") == ""

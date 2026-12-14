@@ -1,0 +1,59 @@
+# Render Blueprint a lab3-hoz: KeyServer + 2 kliens + tamado proxy.
+# Hasznalat: Render -> New + -> Blueprint -> a repo kivalasztasa.
+
+envVarGroups:
+  - name: lab3-secrets
+    envVars:
+      - key: CONTROL_TOKEN
+        generateValue: true     # kozos token mind a 4 peldanynak
+
+services:
+  - type: web
+    name: lab3-keyserver
+    runtime: python
+    plan: free
+    buildCommand: pip install -r lab3/requirements.txt
+    startCommand: cd lab3 && python -m keyserver.app
+    envVars:
+      - fromGroup: lab3-secrets
+
+  - type: web
+    name: lab3-client-1
+    runtime: python
+    plan: free
+    buildCommand: pip install -r lab3/requirements.txt
+    startCommand: cd lab3 && python -m client.app
+    envVars:
+      - fromGroup: lab3-secrets
+      - key: CLIENT_ID
+        value: giim2444-1
+      - key: KEYSERVER_URL
+        fromService:
+          type: web
+          name: lab3-keyserver
+          property: host        # a kliens https://-sel egesziti ki
+
+  - type: web
+    name: lab3-client-2
+    runtime: python
+    plan: free
+    buildCommand: pip install -r lab3/requirements.txt
+    startCommand: cd lab3 && python -m client.app
+    envVars:
+      - fromGroup: lab3-secrets
+      - key: CLIENT_ID
+        value: giim2444-2
+      - key: KEYSERVER_URL
+        fromService:
+          type: web
+          name: lab3-keyserver
+          property: host
+
+  - type: web
+    name: lab3-attacker
+    runtime: python
+    plan: free
+    buildCommand: pip install -r lab3/requirements.txt
+    startCommand: cd lab3 && python -m attacker.app
+    envVars:
+      - fromGroup: lab3-secrets

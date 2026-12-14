@@ -17,7 +17,8 @@ from attacker.proxy import ProxyCore
 def create_app() -> Flask:
     app = Flask(__name__)
     state = {
-        "public_url": os.environ.get("PUBLIC_URL", "http://localhost:8003"),
+        "public_url": httpio.normalize_base(
+            os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL", "http://localhost:8003")),
         "token": os.environ.get("CONTROL_TOKEN", ""),
     }
     log = LogBook("attacker")
@@ -49,7 +50,7 @@ def create_app() -> Flask:
     @require_token
     def control_attack():
         body = request.get_json(silent=True) or {}
-        keyserver = body["keyserver"]
+        keyserver = httpio.normalize_base(body["keyserver"])
         victims = body["victims"]
         mode = body.get("mode", "passive")
         # 1) elkapjuk az aldozatok valodi rekordjat, mielott felulirnank
